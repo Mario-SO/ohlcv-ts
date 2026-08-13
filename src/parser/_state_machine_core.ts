@@ -1,15 +1,12 @@
 // src/parser/_state_machine_core.ts
 import type { Row } from "../core/row.ts";
 import {
-  type DateBeforeEpochError,
   DateError,
   InvalidCloseError,
-  type InvalidDateFormatError,
   InvalidFormatError,
   InvalidHighError,
   InvalidLowError,
   InvalidOpenError,
-  type InvalidTimestampError,
   InvalidVolumeError,
   ParseError,
   type ParseErrorDetails,

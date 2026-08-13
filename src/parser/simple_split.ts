@@ -12,7 +12,7 @@ import {
   InvalidTimestampError,
   InvalidVolumeError,
 } from "../core/errors.ts";
-import { EXPECTED_FIELDS } from "./common.ts";
+import { EXPECTED_FIELDS, type SkipErrorCallback } from "./common.ts";
 
 function parseLineToRowSimple(line: string, lineNumber?: number): Row {
   const fields = line.split(",");
@@ -93,17 +93,13 @@ function parseLineToRowSimple(line: string, lineNumber?: number): Row {
  * the entire CSV content into memory and processes it line by line using
  * basic string splitting. Best for small to medium datasets.
  *
+ * Lines that fail to parse are skipped, not thrown. Provide `onSkipError`
+ * to be notified about each skipped line (e.g. for logging or counting).
+ *
  * @param csvContent - The complete CSV content as a string
  * @param skipHeader - Whether to skip the first line (header row). Defaults to true
+ * @param onSkipError - Optional callback invoked for each line that fails to parse
  * @returns Array of parsed Row objects
- *
- * @throws {InvalidFormatError} When a line has the wrong number of fields
- * @throws {InvalidTimestampError} When the date field cannot be parsed
- * @throws {InvalidOpenError} When the open price is not a valid number
- * @throws {InvalidHighError} When the high price is not a valid number
- * @throws {InvalidLowError} When the low price is not a valid number
- * @throws {InvalidCloseError} When the close price is not a valid number
- * @throws {InvalidVolumeError} When the volume is not a valid number
  *
  * @example
  * ```typescript
@@ -119,6 +115,7 @@ function parseLineToRowSimple(line: string, lineNumber?: number): Row {
 export function parseWithSimpleSplit(
   csvContent: string,
   skipHeader: boolean = true,
+  onSkipError?: SkipErrorCallback,
 ): Row[] {
   const lines = csvContent.split(/\r?\n/);
   const rows: Row[] = [];
@@ -130,7 +127,8 @@ export function parseWithSimpleSplit(
     try {
       rows.push(parseLineToRowSimple(line, i + 1));
     } catch (e) {
-      // console.warn(`SimpleSplit L${i + 1}: Skip - ${e instanceof Error ? e.message : String(e)} Line: "${line.slice(0,50)}"`);
+      const error = e instanceof Error ? e : new Error(String(e));
+      onSkipError?.(error, i + 1, line);
     }
   }
   return rows;

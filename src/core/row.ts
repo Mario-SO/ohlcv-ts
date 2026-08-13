@@ -1,4 +1,8 @@
-// src/core/row.ts
+/**
+ * The {@linkcode Row} data structure representing a single OHLCV data point.
+ *
+ * @module
+ */
 
 /**
  * Represents a single row of OHLCV (Open, High, Low, Close, Volume) financial data.

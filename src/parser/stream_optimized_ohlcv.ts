@@ -60,9 +60,8 @@ function parseOhlcvLineOptimizedInternal(line: string): Row | null {
       c: reusableOptimizedRow.c as number,
       v: reusableOptimizedRow.v as number,
     };
-  } catch (e) {
-    // Catch potential errors from yyyymmddToUnix specifically if needed for logging
-    // if (e instanceof DateError) { console.warn(`Optimized date parse error: ${e.message} on line ${line}`);}
+  } catch {
+    // yyyymmddToUnix throws on invalid dates; treat the line as unparseable
     return null;
   }
 }

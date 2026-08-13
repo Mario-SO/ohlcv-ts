@@ -1,4 +1,10 @@
-// src/core/errors.ts
+/**
+ * Error types thrown by the library: parsing errors (per-field), date
+ * conversion errors, and network fetch errors, all extending
+ * {@linkcode BaseError}.
+ *
+ * @module
+ */
 
 /**
  * Base error class for all library-specific errors.
@@ -7,6 +13,11 @@
  * for instanceof checks to work correctly across different environments.
  */
 export class BaseError extends Error {
+  /**
+   * Creates a new BaseError.
+   *
+   * @param message - Human-readable description of the error
+   */
   constructor(message: string) {
     super(message);
     this.name = this.constructor.name;
@@ -56,6 +67,12 @@ export interface ParseErrorDetails {
 export class ParseError extends BaseError {
   /** Additional details about the parsing error */
   public details?: ParseErrorDetails;
+  /**
+   * Creates a new ParseError.
+   *
+   * @param message - Human-readable description of the error
+   * @param details - Optional context about the failing line and field
+   */
   constructor(message: string, details?: ParseErrorDetails) {
     super(message);
     this.details = details;
@@ -152,6 +169,12 @@ export class DateBeforeEpochError extends DateError {}
 export class FetchError extends BaseError {
   /** The underlying error that caused the fetch to fail */
   public override cause?: Error;
+  /**
+   * Creates a new FetchError.
+   *
+   * @param message - Human-readable description of the error
+   * @param cause - The underlying error that caused the fetch to fail
+   */
   constructor(message: string, cause?: Error) {
     super(message);
     if (cause) {
@@ -177,6 +200,13 @@ export class HttpError extends FetchError {
   public statusCode?: number;
   /** HTTP status text (e.g., "Not Found", "Internal Server Error") */
   public statusText?: string;
+  /**
+   * Creates a new HttpError.
+   *
+   * @param messagePrefix - Description prefix; status code and text are appended
+   * @param statusCode - HTTP status code (e.g., 404, 500)
+   * @param statusText - HTTP status text (e.g., "Not Found")
+   */
   constructor(messagePrefix: string, statusCode?: number, statusText?: string) {
     const fullMessage = `${messagePrefix}${
       statusCode ? `: ${statusCode}` : ""
