@@ -109,6 +109,15 @@ Best for: Small to medium datasets, simple use cases
 import { parseWithSimpleSplit } from "@mso/ohlcv";
 
 const rows = parseWithSimpleSplit(csvData, true); // skipHeader = true
+
+// Optionally get notified about skipped (malformed) lines:
+const rowsWithLogging = parseWithSimpleSplit(
+  csvData,
+  true,
+  (error, lineNumber) => {
+    console.warn(`Skipped line ${lineNumber}: ${error.message}`);
+  },
+);
 ```
 
 ### 2. State Machine Parser (Full String)
@@ -386,7 +395,7 @@ This will demonstrate all parsing strategies with real data.
 
 ### Parsing Functions
 
-- `parseWithSimpleSplit(csvContent: string, skipHeader?: boolean): Row[]` -
+- `parseWithSimpleSplit(csvContent: string, skipHeader?: boolean, onSkipError?: SkipErrorCallback): Row[]` -
   Simple line-by-line parsing
 - `parseFullStringWithStateMachine(csvContent: string, onSkipError?: SkipErrorCallback): Row[]` -
   State machine parsing with error handling

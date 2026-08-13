@@ -10,6 +10,17 @@
     "./errors": "./src/core/errors.ts",
     "./utils": "./src/utils/index.ts"
   },
+  "imports": {
+    "@std/assert": "jsr:@std/assert@^1.0.0"
+  },
+  "publish": {
+    "exclude": [
+      ".github",
+      "tests",
+      "bench.ts",
+      "DEPLOYMENT.md"
+    ]
+  },
   "compilerOptions": {
     "lib": [
       "deno.ns",

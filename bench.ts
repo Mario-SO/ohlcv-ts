@@ -10,9 +10,6 @@ import {
   type SkipErrorCallback,
 } from "./mod.ts";
 
-// Import Row type separately
-import type { Row } from "./src/core/row.ts";
-
 // Sample CSV data for testing
 const SAMPLE_CSV_DATA = `Date,Open,High,Low,Close,Volume
 2023-01-01,100.50,102.75,99.25,101.80,1500000
@@ -71,7 +68,7 @@ Deno.bench("parseStreamWithStateMachine", async () => {
 
   const totalRows = await parseStreamWithStateMachine(
     stream,
-    (row: Row) => {
+    () => {
       rowCount++;
     },
     silentSkipHandler,
@@ -87,7 +84,7 @@ Deno.bench("parseStreamOptimizedOhlcv", async () => {
 
   const totalRows = await parseStreamOptimizedOhlcv(
     stream,
-    (row: Row) => {
+    () => {
       rowCount++;
     },
     true, // skipHeader
@@ -182,7 +179,7 @@ Deno.bench({
 
     const totalRows = await parseStreamOptimizedOhlcv(
       stream,
-      (row: Row) => {
+      () => {
         rowCount++;
       },
       true,

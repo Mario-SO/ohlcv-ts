@@ -1,4 +1,22 @@
-// mod.ts - Main public API for the library
+/**
+ * Fetch and parse OHLCV (Open, High, Low, Close, Volume) financial data.
+ *
+ * This is the main entrypoint of the library. It exports the {@linkcode Row}
+ * data type, pre-configured {@linkcode DataSource} endpoints, fetch helpers,
+ * four parsing strategies (from simple string splitting to optimized
+ * streaming), and the error types thrown by them.
+ *
+ * @example
+ * ```typescript
+ * import { DataSource, fetchCsvAsText, parseWithSimpleSplit } from "@mso/ohlcv";
+ *
+ * const csvData = await fetchCsvAsText(DataSource.BTC_CSV);
+ * const rows = parseWithSimpleSplit(csvData);
+ * console.log(`Parsed ${rows.length} rows`);
+ * ```
+ *
+ * @module
+ */
 
 // Core types
 export type { Row } from "./src/core/row.ts";

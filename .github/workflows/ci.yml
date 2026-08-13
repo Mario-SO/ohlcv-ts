@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    name: Format, Lint, Type Check, Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@v4
+
+      - name: Install Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Check formatting
+        run: deno fmt --check
+
+      - name: Lint
+        run: deno lint
+
+      - name: Type check
+        run: deno check mod.ts bench.ts tests/
+
+      - name: Docs lint
+        run: deno doc --lint mod.ts src/provider/index.ts src/parser/index.ts src/core/row.ts src/core/errors.ts src/utils/index.ts
+
+      - name: Test
+        run: deno test
