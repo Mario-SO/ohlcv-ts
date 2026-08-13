@@ -1,7 +1,6 @@
 /**
- * Error types thrown by the library: parsing errors (per-field), date
- * conversion errors, and network fetch errors, all extending
- * {@linkcode BaseError}.
+ * Error types thrown by the library: parsing errors, date conversion errors,
+ * and network fetch errors, all extending {@linkcode BaseError}.
  *
  * @module
  */
@@ -26,107 +25,12 @@ export class BaseError extends Error {
 }
 
 /**
- * Details about a parsing error, providing context about what went wrong.
+ * Error describing a CSV line that could not be parsed as OHLCV data.
  *
- * @example
- * ```typescript
- * const details: ParseErrorDetails = {
- *   lineContent: "2023-01-01,invalid,100,90,95,1000",
- *   lineNumber: 42,
- *   invalidField: "open",
- *   reason: "Expected number, got 'invalid'"
- * };
- * ```
+ * Passed to the `onSkipError` callback of the parsing functions along with
+ * the line number and raw line content.
  */
-export interface ParseErrorDetails {
-  /** The raw content of the line that failed to parse */
-  lineContent?: string;
-  /** The line number (1-indexed) where the error occurred */
-  lineNumber?: number;
-  /** Which field in the OHLCV data was invalid */
-  invalidField?: "timestamp" | "open" | "high" | "low" | "close" | "volume";
-  /** Human-readable explanation of why the parsing failed */
-  reason?: string;
-}
-
-/**
- * General parsing error that occurs when CSV data cannot be processed.
- *
- * This is the base class for all parsing-related errors and includes
- * optional details about the specific parsing failure.
- *
- * @example
- * ```typescript
- * throw new ParseError("Invalid CSV format", {
- *   lineNumber: 5,
- *   lineContent: "malformed,data,line",
- *   reason: "Expected 6 fields, got 3"
- * });
- * ```
- */
-export class ParseError extends BaseError {
-  /** Additional details about the parsing error */
-  public details?: ParseErrorDetails;
-  /**
-   * Creates a new ParseError.
-   *
-   * @param message - Human-readable description of the error
-   * @param details - Optional context about the failing line and field
-   */
-  constructor(message: string, details?: ParseErrorDetails) {
-    super(message);
-    this.details = details;
-  }
-}
-
-/**
- * Error thrown when the overall format of a CSV line is invalid.
- *
- * Examples: wrong number of fields, all zero values, etc.
- */
-export class InvalidFormatError extends ParseError {}
-
-/**
- * Error thrown when a timestamp field cannot be parsed.
- *
- * This includes invalid date formats, dates before epoch, etc.
- */
-export class InvalidTimestampError extends ParseError {}
-
-/**
- * Error thrown when the opening price field is invalid.
- *
- * Typically occurs when the value is not a valid number.
- */
-export class InvalidOpenError extends ParseError {}
-
-/**
- * Error thrown when the high price field is invalid.
- *
- * Typically occurs when the value is not a valid number.
- */
-export class InvalidHighError extends ParseError {}
-
-/**
- * Error thrown when the low price field is invalid.
- *
- * Typically occurs when the value is not a valid number.
- */
-export class InvalidLowError extends ParseError {}
-
-/**
- * Error thrown when the closing price field is invalid.
- *
- * Typically occurs when the value is not a valid number.
- */
-export class InvalidCloseError extends ParseError {}
-
-/**
- * Error thrown when the volume field is invalid.
- *
- * Typically occurs when the value is not a valid number.
- */
-export class InvalidVolumeError extends ParseError {}
+export class ParseError extends BaseError {}
 
 /**
  * Base error class for all date-related operations.

@@ -1,8 +1,51 @@
-// src/utils/date.ts
+/**
+ * Utility functions, such as date conversion helpers.
+ *
+ * @example
+ * ```typescript
+ * import { yyyymmddToUnix } from "@mso/ohlcv/utils";
+ *
+ * const ts = yyyymmddToUnix("2023-01-01"); // 1672531200
+ * ```
+ *
+ * @module
+ */
 import {
   DateBeforeEpochError,
   InvalidDateFormatError,
 } from "../core/errors.ts";
+
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+function isLeapYear(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+/**
+ * Days since 1970-01-01 for a civil date, using pure integer arithmetic
+ * (Howard Hinnant's "days from civil" algorithm). Avoids allocating a Date
+ * object, which matters in the CSV parsing hot path.
+ */
+function daysFromCivil(year: number, month: number, day: number): number {
+  const y = month <= 2 ? year - 1 : year;
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const doy = Math.floor((153 * (month + (month > 2 ? -3 : 9)) + 2) / 5) +
+    day - 1;
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+
+/** Parses digits at [start, end) of str, or returns NaN on any non-digit. */
+function parseDigits(str: string, start: number, end: number): number {
+  let value = 0;
+  for (let i = start; i < end; i++) {
+    const digit = str.charCodeAt(i) - 48;
+    if (digit < 0 || digit > 9) return NaN;
+    value = value * 10 + digit;
+  }
+  return value;
+}
 
 /**
  * Parses a date string in `YYYY-MM-DD` format (UTC) to seconds since Unix epoch.
@@ -28,16 +71,19 @@ import {
  * ```
  */
 export function yyyymmddToUnix(dateStr: string): number {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+  if (
+    dateStr.length !== 10 ||
+    dateStr.charCodeAt(4) !== 45 /* "-" */ ||
+    dateStr.charCodeAt(7) !== 45
+  ) {
     throw new InvalidDateFormatError(
       `Invalid date format: "${dateStr}". Expected YYYY-MM-DD.`,
     );
   }
 
-  const parts = dateStr.split("-");
-  const year = parseInt(parts[0], 10);
-  const month = parseInt(parts[1], 10);
-  const day = parseInt(parts[2], 10);
+  const year = parseDigits(dateStr, 0, 4);
+  const month = parseDigits(dateStr, 5, 7);
+  const day = parseDigits(dateStr, 8, 10);
 
   if (isNaN(year) || isNaN(month) || isNaN(day)) {
     throw new InvalidDateFormatError(
@@ -50,22 +96,15 @@ export function yyyymmddToUnix(dateStr: string): number {
       `Date ${dateStr} is before Unix epoch (1970-01-01).`,
     );
   }
-  if (month < 1 || month > 12 || day < 1 || day > 31) {
+
+  const maxDay = month === 2 && isLeapYear(year)
+    ? 29
+    : DAYS_IN_MONTH[month - 1];
+  if (month < 1 || month > 12 || day < 1 || day > maxDay) {
     throw new InvalidDateFormatError(
       `Invalid date components in "${dateStr}".`,
     );
   }
 
-  const date = new Date(Date.UTC(year, month - 1, day));
-
-  if (
-    date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  ) {
-    throw new InvalidDateFormatError(
-      `Invalid date: "${dateStr}" (e.g., February 30th).`,
-    );
-  }
-
-  return Math.floor(date.getTime() / 1000);
+  return daysFromCivil(year, month, day) * 86400;
 }

@@ -1,6 +1,5 @@
 // src/provider/fetch.ts
 import { FetchError, HttpError } from "../core/errors.ts";
-import type { DataSource } from "./data_sources.ts";
 
 /**
  * Fetches the content of a given data source as a single string.
@@ -9,7 +8,7 @@ import type { DataSource } from "./data_sources.ts";
  * fetching method, suitable for small to medium datasets that can fit in memory.
  * For large files, consider using `fetchCsvAsStream` instead.
  *
- * @param source - The data source URL or enum value to fetch from
+ * @param source - The URL to fetch from (any URL, or a {@linkcode DataSource} value)
  * @returns Promise resolving to the complete CSV content as a string
  *
  * @throws {HttpError} When the HTTP request fails (404, 500, etc.)
@@ -29,8 +28,8 @@ import type { DataSource } from "./data_sources.ts";
  * }
  * ```
  */
-export async function fetchCsvAsText(source: DataSource): Promise<string> {
-  const url = source as string;
+export async function fetchCsvAsText(source: string | URL): Promise<string> {
+  const url = source;
   try {
     const response = await fetch(url);
     if (!response.ok) {
@@ -59,7 +58,7 @@ export async function fetchCsvAsText(source: DataSource): Promise<string> {
  * of large files. The data arrives as chunks that can be processed incrementally
  * without loading the entire file into memory. Use with streaming parsers.
  *
- * @param source - The data source URL or enum value to fetch from
+ * @param source - The URL to fetch from (any URL, or a {@linkcode DataSource} value)
  * @returns Promise resolving to a ReadableStream of Uint8Array chunks
  *
  * @throws {HttpError} When the HTTP request fails (404, 500, etc.)
@@ -85,9 +84,9 @@ export async function fetchCsvAsText(source: DataSource): Promise<string> {
  * ```
  */
 export async function fetchCsvAsStream(
-  source: DataSource,
+  source: string | URL,
 ): Promise<ReadableStream<Uint8Array>> {
-  const url = source as string;
+  const url = source;
   try {
     const response = await fetch(url);
     if (!response.ok) {

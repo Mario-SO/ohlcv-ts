@@ -1,9 +1,6 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertMatch } from "@std/assert";
 import type { Row } from "../src/core/row.ts";
-import { parseWithSimpleSplit } from "../src/parser/simple_split.ts";
-import { parseFullStringWithStateMachine } from "../src/parser/state_machine_full_string.ts";
-import { parseStreamWithStateMachine } from "../src/parser/stream_state_machine.ts";
-import { parseStreamOptimizedOhlcv } from "../src/parser/stream_optimized_ohlcv.ts";
+import { parseCsv, parseCsvStream } from "../src/parser/parse.ts";
 
 // Fixture with a header, valid rows, and one of each malformed-line kind:
 // wrong field count, non-numeric price, invalid date, all-zero values, blank.
@@ -39,108 +36,104 @@ function streamFromString(
   });
 }
 
-async function collectStreamRows(
-  parse: (
-    stream: ReadableStream<Uint8Array>,
-    onRow: (row: Row) => void,
-  ) => Promise<number>,
+async function collectStream(
   data: string,
   chunkSize: number,
-): Promise<{ rows: Row[]; total: number }> {
+  options?: Parameters<typeof parseCsvStream>[1],
+): Promise<Row[]> {
   const rows: Row[] = [];
-  const total = await parse(
-    streamFromString(data, chunkSize),
-    (row) => rows.push(row),
-  );
-  return { rows, total };
+  for await (
+    const row of parseCsvStream(streamFromString(data, chunkSize), options)
+  ) {
+    rows.push(row);
+  }
+  return rows;
 }
 
-Deno.test("parseWithSimpleSplit parses valid rows and skips malformed ones", () => {
-  assertEquals(parseWithSimpleSplit(CSV_FIXTURE), EXPECTED_ROWS);
+Deno.test("parseCsv parses valid rows and skips malformed ones", () => {
+  assertEquals(parseCsv(CSV_FIXTURE), EXPECTED_ROWS);
 });
 
-Deno.test("parseWithSimpleSplit reports skipped lines via onSkipError", () => {
+Deno.test("parseCsv reports skipped lines via onSkipError", () => {
   const skipped: number[] = [];
-  parseWithSimpleSplit(CSV_FIXTURE, true, (_error, lineNumber) => {
-    skipped.push(lineNumber);
+  parseCsv(CSV_FIXTURE, {
+    onSkipError: (_error, lineNumber) => skipped.push(lineNumber),
   });
   // bad field count (4), invalid open (5), invalid date (6), all zeros (7)
   assertEquals(skipped, [4, 5, 6, 7]);
 });
 
-Deno.test("parseFullStringWithStateMachine parses valid rows and skips malformed ones", () => {
-  assertEquals(parseFullStringWithStateMachine(CSV_FIXTURE), EXPECTED_ROWS);
-});
-
-Deno.test("parseStreamWithStateMachine parses across chunk boundaries", async () => {
+Deno.test("parseCsvStream parses across chunk boundaries", async () => {
   // Chunk size of 7 forces lines and even UTF-8 sequences to span chunks.
-  const { rows, total } = await collectStreamRows(
-    (stream, onRow) => parseStreamWithStateMachine(stream, onRow),
-    CSV_FIXTURE,
-    7,
-  );
-  assertEquals(rows, EXPECTED_ROWS);
-  assertEquals(total, EXPECTED_ROWS.length);
+  assertEquals(await collectStream(CSV_FIXTURE, 7), EXPECTED_ROWS);
 });
 
-Deno.test("parseStreamOptimizedOhlcv parses across chunk boundaries", async () => {
-  const { rows, total } = await collectStreamRows(
-    (stream, onRow) => parseStreamOptimizedOhlcv(stream, onRow),
-    CSV_FIXTURE,
-    7,
-  );
-  assertEquals(rows, EXPECTED_ROWS);
-  assertEquals(total, EXPECTED_ROWS.length);
+Deno.test("parseCsvStream reports skipped lines via onSkipError", async () => {
+  const skipped: number[] = [];
+  await collectStream(CSV_FIXTURE, 16, {
+    onSkipError: (_error, lineNumber) => skipped.push(lineNumber),
+  });
+  assertEquals(skipped, [4, 5, 6, 7]);
 });
 
-Deno.test("all parsers handle CRLF line endings", async () => {
+Deno.test("both parsers handle CRLF line endings", async () => {
   const crlf = CSV_FIXTURE.replaceAll("\n", "\r\n");
-  assertEquals(parseWithSimpleSplit(crlf), EXPECTED_ROWS);
-  assertEquals(parseFullStringWithStateMachine(crlf), EXPECTED_ROWS);
-  const sm = await collectStreamRows(
-    (stream, onRow) => parseStreamWithStateMachine(stream, onRow),
-    crlf,
-    16,
-  );
-  assertEquals(sm.rows, EXPECTED_ROWS);
-  const opt = await collectStreamRows(
-    (stream, onRow) => parseStreamOptimizedOhlcv(stream, onRow),
-    crlf,
-    16,
-  );
-  assertEquals(opt.rows, EXPECTED_ROWS);
+  assertEquals(parseCsv(crlf), EXPECTED_ROWS);
+  assertEquals(await collectStream(crlf, 16), EXPECTED_ROWS);
 });
 
-Deno.test("all parsers handle a missing trailing newline", async () => {
+Deno.test("both parsers handle a missing trailing newline", async () => {
   const noTrailing = CSV_FIXTURE.trimEnd();
-  assertEquals(parseWithSimpleSplit(noTrailing), EXPECTED_ROWS);
-  assertEquals(parseFullStringWithStateMachine(noTrailing), EXPECTED_ROWS);
-  const sm = await collectStreamRows(
-    (stream, onRow) => parseStreamWithStateMachine(stream, onRow),
-    noTrailing,
-    16,
-  );
-  assertEquals(sm.rows, EXPECTED_ROWS);
-  const opt = await collectStreamRows(
-    (stream, onRow) => parseStreamOptimizedOhlcv(stream, onRow),
-    noTrailing,
-    16,
-  );
-  assertEquals(opt.rows, EXPECTED_ROWS);
+  assertEquals(parseCsv(noTrailing), EXPECTED_ROWS);
+  assertEquals(await collectStream(noTrailing, 16), EXPECTED_ROWS);
 });
 
-Deno.test("parseWithSimpleSplit keeps the first line when skipHeader is false", () => {
+Deno.test("skipHeader: false keeps the first line", async () => {
   const noHeader = "2023-01-01,100.5,102.75,99.25,101.8,1500000\n";
-  assertEquals(parseWithSimpleSplit(noHeader, false), [EXPECTED_ROWS[0]]);
+  assertEquals(parseCsv(noHeader, { skipHeader: false }), [EXPECTED_ROWS[0]]);
+  assertEquals(await collectStream(noHeader, 16, { skipHeader: false }), [
+    EXPECTED_ROWS[0],
+  ]);
 });
 
-Deno.test("parsers return no rows for empty input", async () => {
-  assertEquals(parseWithSimpleSplit(""), []);
-  assertEquals(parseFullStringWithStateMachine(""), []);
-  const opt = await collectStreamRows(
-    (stream, onRow) => parseStreamOptimizedOhlcv(stream, onRow),
-    "",
-    16,
-  );
-  assertEquals(opt.rows, []);
+Deno.test("both parsers return no rows for empty input", async () => {
+  assertEquals(parseCsv(""), []);
+  assertEquals(await collectStream("", 16), []);
+});
+
+Deno.test("skip reasons name the failing field", () => {
+  const messages: string[] = [];
+  parseCsv(CSV_FIXTURE, {
+    onSkipError: (error) => messages.push(error.message),
+  });
+  assertMatch(messages[0], /expected 6 fields, got 1/); // bad line
+  assertMatch(messages[1], /open/); // notanumber
+  assertMatch(messages[2], /date/); // 2023-99-01
+  assertMatch(messages[3], /zero/); // all-zero row
+});
+
+Deno.test("Yahoo Finance format (7 columns with Adj Close) is header-mapped", async () => {
+  const yahoo = "Date,Open,High,Low,Close,Adj Close,Volume\n" +
+    "2023-01-01,100.5,102.75,99.25,101.8,100.9,1500000\n" +
+    "2023-01-02,101.8,103.2,100.9,102.45,101.2,1750000\n";
+  const expected = EXPECTED_ROWS.slice(0, 2);
+  assertEquals(parseCsv(yahoo), expected);
+  assertEquals(await collectStream(yahoo, 16), expected);
+});
+
+Deno.test("reordered columns are header-mapped", () => {
+  const reordered = "Volume,Close,Date,Low,High,Open\n" +
+    "1500000,101.8,2023-01-01,99.25,102.75,100.5\n";
+  assertEquals(parseCsv(reordered), [EXPECTED_ROWS[0]]);
+});
+
+Deno.test("without a recognizable header, extra fields are skipped", () => {
+  const extra = "2023-01-01,100.5,102.75,99.25,101.8,1500000,extra\n";
+  const messages: string[] = [];
+  const rows = parseCsv(extra, {
+    skipHeader: false,
+    onSkipError: (error) => messages.push(error.message),
+  });
+  assertEquals(rows, []);
+  assertMatch(messages[0], /expected 6 fields, got more/);
 });
